@@ -332,7 +332,7 @@ import('./mesa-cenario-mapa.js?v=120').then(m=>{window.mesaCenarioMapa=m.instala
  render:()=>window.mesaCenarioV118_.render(),cenarioMestre:()=>window.mesaCenarioV118_.cenarioMestre()});}).catch(e=>console.warn('[Cenário no mapa] indisponível; site segue normal.',e));
 // v117: conta do mestre (Escudo primeiro, Ficha por último, "Todas as fichas", PDM = NPC de ficha avançada).
 window.mesaMestreV117_={limparSelecao(){if(userData?.role!=='mestre')return;currentCharId=null;try{filtroPersonagensMestre_='todos';}catch(_){}try{renderizarListaPersonagens();}catch(e){console.warn('v117 lista',e);}}};
-import('./mesa-mestre.js?v=export-fichas').then(m=>{window.mesaMestre=m.instalarMestre({ehMestre:()=>userData?.role==='mestre',uid:()=>currentUserUid,
+import('./mesa-mestre.js?v=export-fichas-retry').then(m=>{window.mesaMestre=m.instalarMestre({ehMestre:()=>userData?.role==='mestre',uid:()=>currentUserUid,
  personagens:()=>userCharacters||[],npcs:()=>npcsDB||[],criaturas:()=>criaturasDB||[],
  async lerFichasParaExportacao(){
   if(userData?.role!=='mestre'||!currentUserUid)throw Error('Somente o mestre pode exportar.');

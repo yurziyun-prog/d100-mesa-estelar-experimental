@@ -34,6 +34,15 @@ export function montarExportacaoFichas(dados,mestreUid){
  };
 }
 
+export async function comPrazoExportacao(leitura,ms=12000){
+ let timer;
+ try{
+  return await Promise.race([leitura,new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(new Error('Tempo limite da leitura no servidor.')),ms);
+  })]);
+ }finally{clearTimeout(timer);}
+}
+
 const CSS_MESTRE=`
 #mmFichas{margin:0 0 14px;padding:12px;border-radius:14px;background:rgba(10,16,30,.6);border:1px solid #2f4664;color:#e8eefc;font:13px 'Segoe UI',Arial,sans-serif}
 #mmFichas .mm-topo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -71,21 +80,28 @@ export function instalarMestre(dep){
 
  // ------------------------------------------------------------ todas as fichas
  function fichas(){return organizarFichas({personagens:dep.personagens?.()||[],npcs:dep.npcs?.()||[],criaturas:dep.criaturas?.()||[],mestreUid:String(dep.uid?.()||'')});}
- async function baixarFichas(botao){
+ async function baixarFichas(botao,carregadas=false){
   if(!ehMestre()||!dep.lerFichasParaExportacao)return;
   const status=painel.querySelector('[data-status-exportacao]');
   const uid=String(dep.uid?.()||'');
   botao.disabled=true;
-  status.textContent='Lendo as fichas completas…';
+  status.textContent=carregadas?'Preparando as fichas carregadas…':'Lendo as fichas no servidor…';
   try{
-   const dados=await dep.lerFichasParaExportacao();
+   const dados=carregadas?{
+    personagens:dep.personagens?.()||[],npcs:dep.npcs?.()||[],criaturas:dep.criaturas?.()||[]
+   }:await comPrazoExportacao(dep.lerFichasParaExportacao());
+   if(carregadas&&!dados.personagens.length&&!dados.npcs.length&&!dados.criaturas.length){
+    status.textContent='Nenhuma ficha foi carregada nesta sessão.';
+    return;
+   }
    if(!ehMestre()||uid!==String(dep.uid?.()||''))return;
    const exportacao=montarExportacaoFichas(dados,uid);
+   exportacao.origem=carregadas?'sessao':'servidor';
    const blob=new Blob([JSON.stringify(exportacao,null,2)],{type:'application/json'});
    const url=win.URL.createObjectURL(blob);
    const link=root.createElement('a');
    link.href=url;
-   link.download='mesa-estelar-fichas-'+exportacao.exportadoEm.slice(0,10)+'.json';
+   link.download=(carregadas?'mesa-estelar-fichas-carregadas-':'mesa-estelar-fichas-')+exportacao.exportadoEm.slice(0,10)+'.json';
    root.body.append(link);
    link.click();
    link.remove();
@@ -93,7 +109,7 @@ export function instalarMestre(dep){
    status.textContent='Arquivo gerado com '+dados.personagens.length+' fichas completas, '+dados.npcs.length+' NPCs do banco e '+dados.criaturas.length+' monstros.';
   }catch(err){
    console.warn('[Mestre] exportação de fichas',err);
-   status.textContent='Não foi possível baixar todas as fichas. Confira a conexão e tente novamente.';
+   status.textContent='A leitura no servidor falhou ou demorou demais. Tente novamente ou baixe as fichas já carregadas.';
   }finally{
    botao.disabled=false;
   }
@@ -105,12 +121,12 @@ export function instalarMestre(dep){
   painel.innerHTML=`<div class="mm-topo"><h3>📚 Todas as fichas</h3><input type="search" data-busca placeholder="Buscar por nome…" aria-label="Buscar ficha">
    <div class="mm-novo"><button type="button" class="btn-small" data-novo="pc" title="Nova ficha completa (jogador ou NPC com ficha avançada)">➕ Ficha completa</button><button type="button" class="btn-small" data-novo="npc" title="Novo NPC simples do banco">➕ NPC</button><button type="button" class="btn-small" data-novo="monstro" title="Nova criatura">➕ Monstro</button></div></div>
    <div class="mm-abas">${[['jogadores','🧑 Jogadores'],['npcs','🎭 NPCs'],['monstros','👾 Monstros']].map(([k,n])=>`<button type="button" class="mm-aba" data-aba="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
-   <div class="mm-novo"><button type="button" class="btn-small" data-exportar>⬇ Baixar fichas completas (JSON)</button><span role="status" data-status-exportacao></span></div>
+   <div class="mm-novo"><button type="button" class="btn-small" data-exportar>⬇ Baixar fichas completas (JSON)</button><button type="button" class="btn-small" data-exportar="sessao">Baixar fichas já carregadas</button><span role="status" data-status-exportacao></span></div>
    <div class="mm-grade" data-grade></div>`;
   ficha.prepend(painel);
   painel.querySelector('[data-busca]').addEventListener('input',desenhar);
   painel.addEventListener('click',e=>{
-   const exportar=e.target.closest('[data-exportar]');if(exportar){baixarFichas(exportar);return;}
+   const exportar=e.target.closest('[data-exportar]');if(exportar){baixarFichas(exportar,exportar.dataset.exportar==='sessao');return;}
    const a=e.target.closest('[data-aba]');if(a){aba=a.dataset.aba;desenhar();return;}
    const n=e.target.closest('[data-novo]');if(n){const f={pc:'novoPersonagem',npc:'adicionarNPCBanco_',monstro:'adicionarCriaturaBanco_'}[n.dataset.novo];try{win[f]?.();}catch(err){console.warn('[Mestre]',err);}return;}
    const c=e.target.closest('[data-abrir]');if(!c)return;
