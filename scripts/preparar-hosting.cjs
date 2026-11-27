@@ -10,7 +10,11 @@ if(fs.existsSync(dest)&&fs.lstatSync(dest).isSymbolicLink())throw Error('Destino
 const mods=lerModulos(root);
 const res=carimbar(mods,'app.js');
 conferirSintaxe(res.codigo);
-const index=prepararIndex(fs.readFileSync(path.join(root,'index.html'),'utf8'),res);
+const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const mesa=prepararIndex(fs.readFileSync(path.join(root,'mesa.html'),'utf8'),res);
+const orlaFiles=['orla/index.html','orla/mesa-tab.js','orla/online/index.html',
+ 'orla/online/online.css','orla/online/online.js','orla/online/LICENSE-three.txt'];
+for(const file of orlaFiles)if(!fs.existsSync(path.join(root,file)))throw Error('Arquivo público da Orla ausente: '+file);
 
 // v264: uma cópia do GitHub NÃO contém as artes locais ignoradas pelo Git.
 // Nunca publicar um site sem texturas: isso apagaria as artes que já estão
@@ -55,6 +59,12 @@ console.log('Artes verificadas para publicação: '+
 // 2) grava
 fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(path.join(dest,'js'),{recursive:true});
 fs.writeFileSync(path.join(dest,'index.html'),index);
+fs.writeFileSync(path.join(dest,'mesa.html'),mesa);
+for(const file of orlaFiles){
+ const target=path.join(dest,file);
+ fs.mkdirSync(path.dirname(target),{recursive:true});
+ fs.copyFileSync(path.join(root,file),target);
+}
 for(const name of ['favicon.svg','favicon.ico','favicon-32.png','apple-touch-icon.png']){const file=path.join(root,name);if(fs.existsSync(file))fs.copyFileSync(file,path.join(dest,name));}
 for(const [n,codigo] of Object.entries(res.codigo))fs.writeFileSync(path.join(dest,'js',n),codigo);
 // Imagens do jogo precisam acompanhar os scripts e o mapa publicado.
